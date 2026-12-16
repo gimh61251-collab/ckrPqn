@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>스마트 차계부 - 내 차 관리의 시작</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome 아이콘 로드 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Noto Sans KR & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans KR"', 'Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- 상단 네비게이션 바 -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-blue-600 text-white rounded-xl flex items-center justify-center shadow-md shadow-blue-200 shrink-0">
+                    <i class="fa-solid fa-car-side text-lg"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg font-bold text-slate-900 leading-tight">스마트 차계부</h1>
+                        <!-- 등록된 차량 선택 드롭다운 -->
+                        <select id="carSelector" onchange="handleSwitchCar(this.value)" class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg border border-slate-200 focus:outline-none focus:border-blue-500 transition cursor-pointer max-w-[140px] sm:max-w-[200px] truncate" title="관리할 차량 선택">
+                        </select>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-0.5" id="carModelDisplay">내 차 (00가 0000)</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <button onclick="openCarModal(true)" class="p-2.5 text-blue-600 hover:bg-blue-50 rounded-xl transition flex items-center gap-1.5 text-sm font-medium border border-blue-100" title="새 차량 추가 등록">
+                    <i class="fa-solid fa-car-on"></i>
+                    <span class="hidden md:inline">차량 추가</span>
+                </button>
+                <button onclick="openCarModal(false)" class="p-2.5 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition flex items-center gap-1.5 text-sm font-medium" title="현재 차량 정보 수정">
+                    <i class="fa-solid fa-gear"></i>
+                    <span class="hidden sm:inline">차량 설정</span>
+                </button>
+                <button onclick="openRecordModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-3.5 sm:px-4 py-2.5 rounded-xl text-sm font-medium shadow-md shadow-blue-200 transition flex items-center gap-2">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>기록 추가</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 컨텐츠 영역 -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- 요약 대시보드 카드 (4그리드) -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <!-- 총 누적 주행거리 -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between text-slate-500 mb-2">
+                    <span class="text-xs sm:text-sm font-medium">누적 주행거리</span>
+                    <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                        <i class="fa-solid fa-gauge-high text-sm"></i>
+                    </div>
+                </div>
+                <div>
+                    <p class="text-xl sm:text-2xl font-bold text-slate-900" id="statOdometer">0 <span class="text-sm font-normal text-slate-500">km</span></p>
+                    <p class="text-xs text-slate-400 mt-1">최근 기록 기준</p>
+                </div>
+            </div>
+
+            <!-- 이번 달 총 지출 -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between text-slate-500 mb-2">
+                    <span class="text-xs sm:text-sm font-medium" id="currentMonthLabel">이번 달 지출</span>
+                    <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                        <i class="fa-solid fa-won-sign text-sm"></i>
+                    </div>
+                </div>
+                <div>
+                    <p class="text-xl sm:text-2xl font-bold text-slate-900" id="statMonthExpense">0 <span class="text-sm font-normal text-slate-500">원</span></p>
+                    <p class="text-xs text-slate-400 mt-1" id="statTotalExpense">전체 누적: 0원</p>
+                </div>
+            </div>
+
+            <!-- 평균 연비 -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between text-slate-500 mb-2">
+                    <span class="text-xs sm:text-sm font-medium">평균 연비</span>
+                    <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                        <i class="fa-solid fa-gas-pump text-sm"></i>
+                    </div>
+                </div>
+                <div>
+                    <p class="text-xl sm:text-2xl font-bold text-slate-900" id="statFuelEfficiency">- <span class="text-sm font-normal text-slate-500">km/L</span></p>
+                    <p class="text-xs text-slate-400 mt-1" id="statAvgFuelPrice">평균 단가: -원/L</p>
+                </div>
+            </div>
+
+            <!-- 주유 vs 정비 비율 -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between text-slate-500 mb-2">
+                    <span class="text-xs sm:text-sm font-medium">지출 비중 (주유/기타)</span>
+                    <div class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                        <i class="fa-solid fa-chart-pie text-sm"></i>
+                    </div>
+                </div>
+                <div>
+                    <div class="flex items-baseline justify-between mb-1.5">
+                        <span class="text-sm font-bold text-blue-600" id="fuelRatioText">0%</span>
+                        <span class="text-sm font-bold text-slate-600" id="otherRatioText">0%</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden flex">
+                        <div id="fuelRatioBar" class="bg-blue-500 h-full transition-all duration-500" style="width: 50%"></div>
+                        <div id="otherRatioBar" class="bg-amber-400 h-full transition-all duration-500" style="width: 50%"></div>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1.5 flex justify-between">
+                        <span>주유비</span>
+                        <span>정비·유지비</span>
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 지출 비율 시각화 및 소모품 관리 팁 섹션 -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <!-- 카테고리별 누적 지출 현황 -->
+            <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-chart-simple text-blue-600"></i>
+                        항목별 누적 지출 분석
+                    </h2>
+                    <span class="text-xs text-slate-400">전체 기간 기준</span>
+                </div>
+                <div class="space-y-3.5" id="categoryBreakdown">
+                    <!-- JS로 동적 렌더링 -->
+                </div>
+            </div>
+
+            <!-- 주요 소모품 점검 주기 안내 -->
+            <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                <div>
+                    <h2 class="text-base font-bold text-slate-800 flex items-center gap-2 mb-3">
+                        <i class="fa-solid fa-wrench text-amber-500"></i>
+                        소모품 권장 교체 주기
+                    </h2>
+                    <ul class="space-y-2.5 text-xs sm:text-sm">
+                        <li class="flex items-center justify-between p-2 rounded-xl bg-slate-50">
+                            <span class="text-slate-700 font-medium">엔진오일 및 필터</span>
+                            <span class="text-blue-600 font-semibold">10,000 km / 1년</span>
+                        </li>
+                        <li class="flex items-center justify-between p-2 rounded-xl bg-slate-50">
+                            <span class="text-slate-700 font-medium">에어컨(캐빈) 필터</span>
+                            <span class="text-blue-600 font-semibold">15,000 km / 6개월</span>
+                        </li>
+                        <li class="flex items-center justify-between p-2 rounded-xl bg-slate-50">
+                            <span class="text-slate-700 font-medium">브레이크 오일 / 패드</span>
+                            <span class="text-blue-600 font-semibold">30,000 ~ 40,000 km</span>
+                        </li>
+                        <li class="flex items-center justify-between p-2 rounded-xl bg-slate-50">
+                            <span class="text-slate-700 font-medium">타이어 위치 교환</span>
+                            <span class="text-blue-600 font-semibold">10,000 km 마다</span>
+                        </li>
+                    </ul>
+                </div>
+                <div class="mt-4 pt-3 border-t border-slate-100 flex justify-between items-center text-xs text-slate-400">
+                    <span>데이터는 브라우저에 자동 저장됩니다.</span>
+                    <button onclick="resetToSampleData()" class="text-slate-500 hover:text-blue-600 underline">샘플 복원</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 내역 필터 및 리스트 섹션 -->
+        <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <!-- 필터 헤더 -->
+            <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0" id="filterTabs">
+                    <button onclick="setFilter('all')" data-filter="all" class="filter-btn active px-3.5 py-1.5 rounded-xl text-sm font-medium bg-slate-900 text-white transition whitespace-nowrap">전체</button>
+                    <button onclick="setFilter('fuel')" data-filter="fuel" class="filter-btn px-3.5 py-1.5 rounded-xl text-sm font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap">⛽ 주유</button>
+                    <button onclick="setFilter('maintenance')" data-filter="maintenance" class="filter-btn px-3.5 py-1.5 rounded-xl text-sm font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap">🔧 정비/소모품</button>
+                    <button onclick="setFilter('wash')" data-filter="wash" class="filter-btn px-3.5 py-1.5 rounded-xl text-sm font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap">🧼 세차</button>
+                    <button onclick="setFilter('etc')" data-filter="etc" class="filter-btn px-3.5 py-1.5 rounded-xl text-sm font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap">💳 보험/기타</button>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <div class="relative flex-1 sm:w-48">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                        <input type="text" id="searchInput" oninput="renderRecords()" placeholder="내역, 메모 검색..." class="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500 focus:bg-white transition">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 기록 리스트 컨테이너 -->
+            <div id="recordsList" class="divide-y divide-slate-100">
+                <!-- JS로 동적 렌더링 -->
+            </div>
+
+            <!-- 빈 상태 화면 -->
+            <div id="emptyState" class="hidden py-14 px-4 text-center">
+                <div class="w-16 h-16 bg-slate-100 text-slate-400 rounded-2xl flex items-center justify-center mx-auto mb-3 text-2xl">
+                    <i class="fa-regular fa-clipboard"></i>
+                </div>
+                <p class="text-slate-700 font-medium">등록된 차계부 내역이 없습니다.</p>
+                <p class="text-slate-400 text-sm mt-1">우측 상단의 '기록 추가' 버튼을 눌러 첫 내역을 입력해보세요!</p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 기록 추가 / 수정 모달 -->
+    <div id="recordModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-md shadow-xl overflow-hidden animate-fade-in">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="text-lg font-bold text-slate-900" id="recordModalTitle">새 기록 추가</h3>
+                <button onclick="closeRecordModal()" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            
+            <form id="recordForm" onsubmit="handleSaveRecord(event)" class="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+                <input type="hidden" id="recordId">
+
+                <!-- 카테고리 선택 -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">항목 분류</label>
+                    <div class="grid grid-cols-4 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="category" value="fuel" class="peer sr-only" checked onchange="toggleFuelFields()">
+                            <div class="p-2.5 text-center rounded-xl border border-slate-200 peer-checked:border-blue-600 peer-checked:bg-blue-50 peer-checked:text-blue-700 text-xs font-medium transition">
+                                ⛽ 주유
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="category" value="maintenance" class="peer sr-only" onchange="toggleFuelFields()">
+                            <div class="p-2.5 text-center rounded-xl border border-slate-200 peer-checked:border-amber-600 peer-checked:bg-amber-50 peer-checked:text-amber-700 text-xs font-medium transition">
+                                🔧 정비
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="category" value="wash" class="peer sr-only" onchange="toggleFuelFields()">
+                            <div class="p-2.5 text-center rounded-xl border border-slate-200 peer-checked:border-cyan-600 peer-checked:bg-cyan-50 peer-checked:text-cyan-700 text-xs font-medium transition">
+                                🧼 세차
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="category" value="etc" class="peer sr-only" onchange="toggleFuelFields()">
+                            <div class="p-2.5 text-center rounded-xl border border-slate-200 peer-checked:border-purple-600 peer-checked:bg-purple-50 peer-checked:text-purple-700 text-xs font-medium transition">
+                                💳 기타
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 날짜 및 누적 주행거리 -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="recordDate" class="block text-xs font-semibold text-slate-600 mb-1">날짜</label>
+                        <input type="date" id="recordDate" required class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500 focus:bg-white">
+                    </div>
+                    <div>
+                        <label for="recordOdometer" class="block text-xs font-semibold text-slate-600 mb-1">누적 주행거리 (km)</label>
+                        <input type="number" id="recordOdometer" required min="0" step="1" placeholder="예: 45200" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500 focus:bg-white">
+                    </div>
+                </div>
+
+                <!-- 항목명 / 상호명 -->
+                <div>
+                    <label for="recordTitle" class="block text-xs font-semibold text-slate-600 mb-1">상세 항목 (주유소 / 정비 내역 등)</label>
+                    <input type="text" id="recordTitle" required placeholder="예: SK엔크린 직영주유소 / 엔진오일 교체" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500 focus:bg-white">
+                </div>
+
+                <!-- 결제 금액 -->
+                <div>
+                    <label for="recordAmount" class="block text-xs font-semibold text-slate-600 mb-1">결제 금액 (원)</label>
+                    <input type="number" id="recordAmount" required min="0" step="10" oninput="calculateFuelVolume()" placeholder="예: 70000" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:border-blue-500 focus:bg-white">
+                </div>
+
+                <!-- 주유 전용 상세 필드 -->
+                <div id="fuelFields" class="p-3.5 bg-blue-50/60 border border-blue-100 rounded-xl space-y-3">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="fuelUnitPrice" class="block text-xs font-semibold text-blue-900 mb-1">리터당 단가 (원/L)</label>
+                            <input type="number" id="fuelUnitPrice" min="0" step="1" oninput="calculateFuelVolume()" placeholder="예: 1650" class="w-full px-3 py-1.5 bg-white border border-blue-200 rounded-lg text-sm focus:outline-none focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label for="fuelLiters" class="block text-xs font-semibold text-blue-900 mb-1">주유량 (L) <span class="font-normal text-blue-600">자동계산</span></label>
+                            <input type="number" id="fuelLiters" min="0" step="0.01" placeholder="예: 42.42" class="w-full px-3 py-1.5 bg-white border border-blue-200 rounded-lg text-sm focus:outline-none focus:border-blue-500">
+                        </div>
+                    </div>
+                    <label class="inline-flex items-center gap-2 cursor-pointer text-xs text-blue-800">
+                        <input type="checkbox" id="isFullTank" checked class="rounded text-blue-600 focus:ring-blue-500">
+                        <span>가득 주유 (정확한 연비 계산에 활용됩니다)</span>
+                    </label>
+                </div>
+
+                <!-- 메모 -->
+                <div>
+                    <label for="recordMemo" class="block text-xs font-semibold text-slate-600 mb-1">메모 (선택)</label>
+                    <input type="text" id="recordMemo" placeholder="다음 점검 시기나 특이사항 기록" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500 focus:bg-white">
+                </div>
+
+                <!-- 버튼 영역 -->
+                <div class="pt-2 flex gap-2">
+                    <button type="button" onclick="closeRecordModal()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-medium transition">취소</button>
+                    <button type="submit" class="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-medium shadow-md shadow-blue-200 transition">저장하기</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 차량 정보 설정 및 추가 모달 -->
+    <div id="carModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-sm shadow-xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="text-lg font-bold text-slate-900" id="carModalTitle">차량 정보 설정</h3>
+                <button onclick="closeCarModal()" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <form onsubmit="handleSaveCarInfo(event)" class="p-6 space-y-4">
+                <input type="hidden" id="carModalMode" value="edit">
+                <div>
+                    <label for="carNameInput" class="block text-xs font-semibold text-slate-600 mb-1">차종 / 애칭</label>
+                    <input type="text" id="carNameInput" required placeholder="예: 아반떼 CN7 / 쏘렌토 하이브리드" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500 focus:bg-white">
+                </div>
+                <div>
+                    <label for="carPlateInput" class="block text-xs font-semibold text-slate-600 mb-1">차량 번호</label>
+                    <input type="text" id="carPlateInput" required placeholder="예: 123가 4567" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500 focus:bg-white">
+                </div>
+                <div>
+                    <label for="carFuelTypeInput" class="block text-xs font-semibold text-slate-600 mb-1">유종</label>
+                    <select id="carFuelTypeInput" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500 focus:bg-white">
+                        <option value="휘발유">휘발유 (가솔린)</option>
+                        <option value="경유">경유 (디젤)</option>
+                        <option value="LPG">LPG</option>
+                        <option value="전기">전기 (EV)</option>
+                    </select>
+                </div>
+                <div class="pt-2 flex gap-2">
+                    <button type="button" id="deleteCarBtn" onclick="confirmDeleteCurrentCar()" class="hidden px-3 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl text-sm font-medium transition" title="현재 차량 삭제">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                    <button type="button" onclick="closeCarModal()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-medium transition">취소</button>
+                    <button type="submit" id="carModalSubmitBtn" class="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-medium transition">적용하기</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 커스텀 확인/알림 토스트 및 모달 -->
+    <div id="toastMessage" class="fixed bottom-5 right-5 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium transform translate-y-20 opacity-0 transition-all duration-300 z-50 flex items-center gap-2">
+        <i class="fa-solid fa-circle-check text-emerald-400"></i>
+        <span id="toastText">저장되었습니다.</span>
+    </div>
+
+    <!-- 삭제 확인용 커스텀 모달 (confirm() 대체) -->
+    <div id="confirmModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-xs p-6 shadow-xl text-center">
+            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-3 text-xl">
+                <i class="fa-solid fa-trash-can"></i>
+            </div>
+            <h4 class="text-base font-bold text-slate-900 mb-1" id="confirmTitle">기록을 삭제할까요?</h4>
+            <p class="text-xs text-slate-500 mb-5" id="confirmDesc">삭제된 내역은 다시 복구할 수 없습니다.</p>
+            <div class="flex gap-2">
+                <button onclick="closeConfirmModal()" class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-medium transition">취소</button>
+                <button id="confirmActionBtn" class="flex-1 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-sm font-medium transition">삭제</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 로컬 스토리지 키 상수
+        const STORAGE_KEY_RECORDS = 'smart_car_log_records_v1';
+        const STORAGE_KEY_CAR = 'smart_car_log_info_v1';
+        const STORAGE_KEY_CARS = 'smart_car_log_cars_v2';
+        const STORAGE_KEY_ACTIVE_CAR = 'smart_car_log_active_car_v2';
+
+        // 전역 상태 관리
+        let allRecords = []; // 모든 차량의 전체 기록
+        let records = [];    // 현재 선택된 차량의 기록
+        let cars = [];       // 등록된 차량 목록
+        let activeCarId = 'car-default';
+        let currentFilter = 'all';
+
+        // 카테고리 메타데이터
+        const CATEGORY_META = {
+            fuel: { label: '주유', icon: 'fa-gas-pump', bg: 'bg-blue-50', text: 'text-blue-600', bar: 'bg-blue-500' },
+            maintenance: { label: '정비/소모품', icon: 'fa-wrench', bg: 'bg-amber-50', text: 'text-amber-600', bar: 'bg-amber-500' },
+            wash: { label: '세차', icon: 'fa-soap', bg: 'bg-cyan-50', text: 'text-cyan-600', bar: 'bg-cyan-500' },
+            etc: { label: '보험/기타', icon: 'fa-credit-card', bg: 'bg-purple-50', text: 'text-purple-600', bar: 'bg-purple-500' }
+        };
+
+        // 초기 샘플 데이터 생성 (첫 방문 시)
+        function getSampleRecords(carId = 'car-default') {
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            const prevMm = String(today.getMonth() === 0 ? 12 : today.getMonth()).padStart(2, '0');
+            const prevYyyy = today.getMonth() === 0 ? yyyy - 1 : yyyy;
+
+            return [
+                {
+                    id: 'sample-1-' + carId,
+                    carId: carId,
+                    category: 'fuel',
+                    date: `${yyyy}-${mm}-05`,
+                    odometer: 45820,
+                    title: 'GS칼텍스 행복주유소',
+                    amount: 72000,
+                    unitPrice: 1640,
+                    liters: 43.90,
+                    isFull: true,
+                    memo: '가득 주유 완료'
+                },
+                {
+                    id: 'sample-2-' + carId,
+                    carId: carId,
+                    category: 'wash',
+                    date: `${yyyy}-${mm}-02`,
+                    odometer: 45600,
+                    title: '워시존 셀프세차장',
+                    amount: 12000,
+                    memo: '하부세차 및 폼건 세차'
+                },
+                {
+                    id: 'sample-3-' + carId,
+                    carId: carId,
+                    category: 'maintenance',
+                    date: `${prevYyyy}-${prevMm}-22`,
+                    odometer: 45150,
+                    title: '합성유 엔진오일 및 에어컨 필터 교체',
+                    amount: 95000,
+                    memo: '다음 교체 예정: 55,000km'
+                },
+                {
+                    id: 'sample-4-' + carId,
+                    carId: carId,
+                    category: 'fuel',
+                    date: `${prevYyyy}-${prevMm}-14`,
+                    odometer: 45100,
+                    title: 'SK엔크린 직영주유소',
+                    amount: 68000,
+                    unitPrice: 1620,
+                    liters: 41.98,
+                    isFull: true,
+                    memo: '주말 장거리 운행 전 주유'
+                }
+            ];
+        }
+
+        // 앱 초기화
+        function initApp() {
+            try {
+                const savedCars = localStorage.getItem(STORAGE_KEY_CARS);
+                if (savedCars) {
+                    cars = JSON.parse(savedCars);
+                } else {
+                    // 기존 단일 차량 데이터가 있다면 마이그레이션
+                    const legacyCar = localStorage.getItem(STORAGE_KEY_CAR);
+                    const defaultCar = legacyCar 
+                        ? { id: 'car-default', ...JSON.parse(legacyCar) }
+                        : { id: 'car-default', name: '쏘렌토 하이브리드', plate: '123가 4567', fuelType: '휘발유' };
+                    cars = [defaultCar];
+                    saveCarsToStorage();
+                }
+
+                const savedActiveId = localStorage.getItem(STORAGE_KEY_ACTIVE_CAR);
+                if (savedActiveId && cars.some(c => c.id === savedActiveId)) {
+                    activeCarId = savedActiveId;
+                } else {
+                    activeCarId = cars[0].id;
+                }
+
+                const savedRecords = localStorage.getItem(STORAGE_KEY_RECORDS);
+                if (savedRecords) {
+                    allRecords = JSON.parse(savedRecords).map(r => ({
+                        ...r,
+                        carId: r.carId || 'car-default'
+                    }));
+                } else {
+                    allRecords = getSampleRecords(activeCarId);
+                    saveRecordsToStorage();
+                }
+            } catch (e) {
+                console.error('데이터 로드 중 오류 발생:', e);
+                cars = [{ id: 'car-default', name: '쏘렌토 하이브리드', plate: '123가 4567', fuelType: '휘발유' }];
+                activeCarId = 'car-default';
+                allRecords = getSampleRecords(activeCarId);
+            }
+
+            syncActiveCarRecords();
+            updateCarHeader();
+            renderAll();
+        }
+
+        // 현재 선택된 차량의 기록만 필터링 동기화
+        function syncActiveCarRecords() {
+            records = allRecords.filter(r => r.carId === activeCarId);
+        }
+
+        // 차량 목록 저장
+        function saveCarsToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY_CARS, JSON.stringify(cars));
+                localStorage.setItem(STORAGE_KEY_ACTIVE_CAR, activeCarId);
+            } catch (e) {
+                console.error('차량 정보 저장 실패:', e);
+            }
+        }
+
+        // 로컬 스토리지 저장
+        function saveRecordsToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY_RECORDS, JSON.stringify(allRecords));
+            } catch (e) {
+                console.error('저장 실패:', e);
+            }
+        }
+
+        // 차량 선택 전환
+        function handleSwitchCar(newCarId) {
+            activeCarId = newCarId;
+            localStorage.setItem(STORAGE_KEY_ACTIVE_CAR, activeCarId);
+            syncActiveCarRecords();
+            updateCarHeader();
+            renderAll();
+            const currentCar = cars.find(c => c.id === activeCarId);
+            if (currentCar) {
+                showToast(`'${currentCar.name}' 차량으로 전환되었습니다.`);
+            }
+        }
+
+        // 차량 정보 헤더 및 드롭다운 업데이트
+        function updateCarHeader() {
+            const selector = document.getElementById('carSelector');
+            selector.innerHTML = cars.map(c => 
+                `<option value="${c.id}" ${c.id === activeCarId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`
+            ).join('');
+
+            const currentCar = cars.find(c => c.id === activeCarId) || cars[0];
+            const display = document.getElementById('carModelDisplay');
+            display.textContent = `${currentCar.name} (${currentCar.plate}) · ${currentCar.fuelType}`;
+        }
+
+        // 전체 화면 갱신
+        function renderAll() {
+            // 날짜 및 주행거리 내림차순 정렬
+            records.sort((a, b) => {
+                if (b.date !== a.date) return b.date.localeCompare(a.date);
+                return Number(b.odometer) - Number(a.odometer);
+            });
+
+            updateDashboardStats();
+            renderCategoryBreakdown();
+            renderRecords();
+        }
+
+        // 대시보드 통계 계산 및 업데이트
+        function updateDashboardStats() {
+            const now = new Date();
+            const currentMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+            document.getElementById('currentMonthLabel').textContent = `${now.getMonth() + 1}월 총 지출`;
+
+            // 1. 누적 주행거리 (가장 높은 주행거리 기준)
+            const maxOdo = records.length > 0 ? Math.max(...records.map(r => Number(r.odometer) || 0)) : 0;
+            document.getElementById('statOdometer').innerHTML = `${maxOdo.toLocaleString()} <span class="text-sm font-normal text-slate-500">km</span>`;
+
+            // 2. 이번 달 지출 및 전체 누적 지출
+            let monthExpense = 0;
+            let totalExpense = 0;
+            let fuelExpense = 0;
+
+            records.forEach(r => {
+                const amt = Number(r.amount) || 0;
+                totalExpense += amt;
+                if (r.date && r.date.startsWith(currentMonthPrefix)) {
+                    monthExpense += amt;
+                }
+                if (r.category === 'fuel') {
+                    fuelExpense += amt;
+                }
+            });
+
+            document.getElementById('statMonthExpense').innerHTML = `${monthExpense.toLocaleString()} <span class="text-sm font-normal text-slate-500">원</span>`;
+            document.getElementById('statTotalExpense').textContent = `전체 누적: ${totalExpense.toLocaleString()}원`;
+
+            // 3. 평균 연비 및 평균 주유 단가 계산
+            const fuelRecords = records
+                .filter(r => r.category === 'fuel' && Number(r.liters) > 0)
+                .sort((a, b) => Number(a.odometer) - Number(b.odometer));
+
+            let avgEfficiency = '-';
+            if (fuelRecords.length >= 2) {
+                const firstOdo = Number(fuelRecords[0].odometer);
+                const lastOdo = Number(fuelRecords[fuelRecords.length - 1].odometer);
+                const totalDist = lastOdo - firstOdo;
+                
+                // 첫 주유 이후 누적 주유량 합산
+                let totalLiters = 0;
+                for (let i = 1; i < fuelRecords.length; i++) {
+                    totalLiters += Number(fuelRecords[i].liters) || 0;
+                }
+
+                if (totalDist > 0 && totalLiters > 0) {
+                    avgEfficiency = (totalDist / totalLiters).toFixed(1);
+                }
+            }
+
+            let avgUnitPrice = '-';
+            const pricedFuels = fuelRecords.filter(r => Number(r.unitPrice) > 0);
+            if (pricedFuels.length > 0) {
+                const sumPrice = pricedFuels.reduce((acc, cur) => acc + Number(cur.unitPrice), 0);
+                avgUnitPrice = Math.round(sumPrice / pricedFuels.length).toLocaleString();
+            }
+
+            document.getElementById('statFuelEfficiency').innerHTML = `${avgEfficiency} <span class="text-sm font-normal text-slate-500">km/L</span>`;
+            document.getElementById('statAvgFuelPrice').textContent = `평균 단가: ${avgUnitPrice}원/L`;
+
+            // 4. 주유 vs 기타 지출 비중
+            const otherExpense = totalExpense - fuelExpense;
+            const fuelPct = totalExpense > 0 ? Math.round((fuelExpense / totalExpense) * 100) : 0;
+            const otherPct = totalExpense > 0 ? 100 - fuelPct : 0;
+
+            document.getElementById('fuelRatioText').textContent = `${fuelPct}%`;
+            document.getElementById('otherRatioText').textContent = `${otherPct}%`;
+            document.getElementById('fuelRatioBar').style.width = totalExpense > 0 ? `${fuelPct}%` : '50%';
+            document.getElementById('otherRatioBar').style.width = totalExpense > 0 ? `${otherPct}%` : '50%';
+        }
+
+        // 카테고리별 누적 지출 막대 그래프 렌더링
+        function renderCategoryBreakdown() {
+            const container = document.getElementById('categoryBreakdown');
+            const totals = { fuel: 0, maintenance: 0, wash: 0, etc: 0 };
+            let grandTotal = 0;
+
+            records.forEach(r => {
+                const amt = Number(r.amount) || 0;
+                if (totals[r.category] !== undefined) {
+                    totals[r.category] += amt;
+                }
+                grandTotal += amt;
+            });
+
+            container.innerHTML = Object.keys(CATEGORY_META).map(key => {
+                const meta = CATEGORY_META[key];
+                const amount = totals[key];
+                const pct = grandTotal > 0 ? Math.round((amount / grandTotal) * 100) : 0;
+
+                return `
+                    <div>
+                        <div class="flex items-center justify-between text-xs sm:text-sm mb-1">
+                            <span class="font-medium text-slate-700 flex items-center gap-2">
+                                <span class="w-5 h-5 rounded-md ${meta.bg} ${meta.text} inline-flex items-center justify-center text-[11px]">
+                                    <i class="fa-solid ${meta.icon}"></i>
+                                </span>
+                                ${meta.label}
+                            </span>
+                            <div class="text-right">
+                                <span class="font-bold text-slate-900">${amount.toLocaleString()}원</span>
+                                <span class="text-xs text-slate-400 ml-1">(${pct}%)</span>
+                            </div>
+                        </div>
+                        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                            <div class="${meta.bar} h-full rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 필터 탭 변경
+        function setFilter(filter) {
+            currentFilter = filter;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                if (btn.dataset.filter === filter) {
+                    btn.className = 'filter-btn active px-3.5 py-1.5 rounded-xl text-sm font-medium bg-slate-900 text-white transition whitespace-nowrap';
+                } else {
+                    btn.className = 'filter-btn px-3.5 py-1.5 rounded-xl text-sm font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap';
+                }
+            });
+            renderRecords();
+        }
+
+        // 기록 리스트 렌더링
+        function renderRecords() {
+            const listContainer = document.getElementById('recordsList');
+            const emptyState = document.getElementById('emptyState');
+            const keyword = document.getElementById('searchInput').value.trim().toLowerCase();
+
+            const filtered = records.filter(r => {
+                const matchCat = currentFilter === 'all' || r.category === currentFilter;
+                const matchKeyword = !keyword || 
+                    (r.title && r.title.toLowerCase().includes(keyword)) ||
+                    (r.memo && r.memo.toLowerCase().includes(keyword));
+                return matchCat && matchKeyword;
+            });
+
+            if (filtered.length === 0) {
+                listContainer.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            listContainer.innerHTML = filtered.map(r => {
+                const meta = CATEGORY_META[r.category] || CATEGORY_META.etc;
+                const fuelSubInfo = (r.category === 'fuel' && r.liters) 
+                    ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-[11px] font-medium">${Number(r.liters).toFixed(2)}L · ${Number(r.unitPrice || 0).toLocaleString()}원/L</span>` 
+                    : '';
+
+                return `
+                    <div class="p-4 sm:px-6 hover:bg-slate-50/80 transition flex items-center justify-between gap-3 group">
+                        <div class="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
+                            <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl ${meta.bg} ${meta.text} flex items-center justify-center shrink-0 text-base mt-0.5 sm:mt-0">
+                                <i class="fa-solid ${meta.icon}"></i>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-1.5 mb-0.5">
+                                    <span class="text-xs font-medium text-slate-400">${r.date}</span>
+                                    <span class="text-slate-300">•</span>
+                                    <span class="text-xs font-medium text-slate-500">${Number(r.odometer).toLocaleString()} km</span>
+                                    ${fuelSubInfo}
+                                </div>
+                                <h4 class="text-sm sm:text-base font-bold text-slate-900 truncate">${escapeHtml(r.title)}</h4>
+                                ${r.memo ? `<p class="text-xs text-slate-500 truncate mt-0.5">${escapeHtml(r.memo)}</p>` : ''}
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-3 shrink-0">
+                            <div class="text-right">
+                                <p class="text-sm sm:text-base font-bold text-slate-900">${Number(r.amount).toLocaleString()}원</p>
+                                <span class="text-[11px] text-slate-400">${meta.label}</span>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <button onclick="openRecordModal('${r.id}')" class="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition" title="수정">
+                                    <i class="fa-solid fa-pen text-xs"></i>
+                                </button>
+                                <button onclick="confirmDeleteRecord('${r.id}')" class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition" title="삭제">
+                                    <i class="fa-solid fa-trash text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 주유 입력 필드 토글
+        function toggleFuelFields() {
+            const selectedCat = document.querySelector('input[name="category"]:checked').value;
+            const fuelFields = document.getElementById('fuelFields');
+            if (selectedCat === 'fuel') {
+                fuelFields.classList.remove('hidden');
+            } else {
+                fuelFields.classList.add('hidden');
+            }
+        }
+
+        // 금액 및 단가 입력 시 주유량 자동 계산
+        function calculateFuelVolume() {
+            const amount = parseFloat(document.getElementById('recordAmount').value);
+            const unitPrice = parseFloat(document.getElementById('fuelUnitPrice').value);
+            const litersInput = document.getElementById('fuelLiters');
+
+            if (amount > 0 && unitPrice > 0) {
+                litersInput.value = (amount / unitPrice).toFixed(2);
+            }
+        }
+
+        // 기록 추가/수정 모달 열기
+        function openRecordModal(editId = null) {
+            const modal = document.getElementById('recordModal');
+            const form = document.getElementById('recordForm');
+            const titleEl = document.getElementById('recordModalTitle');
+
+            form.reset();
+            document.getElementById('recordId').value = '';
+
+            if (editId) {
+                const target = records.find(r => r.id === editId);
+                if (!target) return;
+
+                titleEl.textContent = '기록 수정';
+                document.getElementById('recordId').value = target.id;
+                document.querySelector(`input[name="category"][value="${target.category}"]`).checked = true;
+                document.getElementById('recordDate').value = target.date;
+                document.getElementById('recordOdometer').value = target.odometer;
+                document.getElementById('recordTitle').value = target.title;
+                document.getElementById('recordAmount').value = target.amount;
+                document.getElementById('fuelUnitPrice').value = target.unitPrice || '';
+                document.getElementById('fuelLiters').value = target.liters || '';
+                document.getElementById('isFullTank').checked = !!target.isFull;
+                document.getElementById('recordMemo').value = target.memo || '';
+            } else {
+                titleEl.textContent = '새 기록 추가';
+                const todayStr = new Date().toISOString().split('T')[0];
+                document.getElementById('recordDate').value = todayStr;
+                
+                // 최근 주행거리를 기본값 힌트로 제안
+                const maxOdo = records.length > 0 ? Math.max(...records.map(r => Number(r.odometer) || 0)) : '';
+                if (maxOdo) document.getElementById('recordOdometer').value = maxOdo;
+            }
+
+            toggleFuelFields();
+            modal.classList.remove('hidden');
+        }
+
+        function closeRecordModal() {
+            document.getElementById('recordModal').classList.add('hidden');
+        }
+
+        // 기록 저장 처리
+        function handleSaveRecord(e) {
+            e.preventDefault();
+
+            const id = document.getElementById('recordId').value;
+            const category = document.querySelector('input[name="category"]:checked').value;
+            const date = document.getElementById('recordDate').value;
+            const odometer = Number(document.getElementById('recordOdometer').value);
+            const title = document.getElementById('recordTitle').value.trim();
+            const amount = Number(document.getElementById('recordAmount').value);
+            const memo = document.getElementById('recordMemo').value.trim();
+
+            const newRecord = {
+                id: id || 'rec-' + Date.now(),
+                carId: activeCarId,
+                category,
+                date,
+                odometer,
+                title,
+                amount,
+                memo
+            };
+
+            if (category === 'fuel') {
+                newRecord.unitPrice = Number(document.getElementById('fuelUnitPrice').value) || 0;
+                newRecord.liters = Number(document.getElementById('fuelLiters').value) || 0;
+                newRecord.isFull = document.getElementById('isFullTank').checked;
+            }
+
+            if (id) {
+                const idx = allRecords.findIndex(r => r.id === id);
+                if (idx !== -1) allRecords[idx] = newRecord;
+                showToast('기록이 수정되었습니다.');
+            } else {
+                allRecords.unshift(newRecord);
+                showToast('새 기록이 추가되었습니다.');
+            }
+
+            saveRecordsToStorage();
+            syncActiveCarRecords();
+            renderAll();
+            closeRecordModal();
+        }
+
+        // 삭제 확인 모달
+        function confirmDeleteRecord(id) {
+            const modal = document.getElementById('confirmModal');
+            document.getElementById('confirmTitle').textContent = '기록을 삭제할까요?';
+            document.getElementById('confirmDesc').textContent = '삭제된 내역은 다시 복구할 수 없습니다.';
+            const confirmBtn = document.getElementById('confirmActionBtn');
+            confirmBtn.textContent = '삭제';
+            confirmBtn.onclick = () => {
+                allRecords = allRecords.filter(r => r.id !== id);
+                saveRecordsToStorage();
+                syncActiveCarRecords();
+                renderAll();
+                closeConfirmModal();
+                showToast('기록이 삭제되었습니다.');
+            };
+            modal.classList.remove('hidden');
+        }
+
+        // 샘플 데이터 복원 확인
+        function resetToSampleData() {
+            const modal = document.getElementById('confirmModal');
+            document.getElementById('confirmTitle').textContent = '샘플 데이터를 불러올까요?';
+            document.getElementById('confirmDesc').textContent = '현재 선택된 차량의 내역이 기본 샘플 데이터로 초기화됩니다.';
+            const confirmBtn = document.getElementById('confirmActionBtn');
+            confirmBtn.textContent = '복원하기';
+            confirmBtn.onclick = () => {
+                allRecords = allRecords.filter(r => r.carId !== activeCarId).concat(getSampleRecords(activeCarId));
+                saveRecordsToStorage();
+                syncActiveCarRecords();
+                renderAll();
+                closeConfirmModal();
+                showToast('샘플 데이터가 복원되었습니다.');
+            };
+            modal.classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirmModal').classList.add('hidden');
+        }
+
+        // 차량 정보 설정 및 추가 모달 제어
+        function openCarModal(isAddMode = false) {
+            const titleEl = document.getElementById('carModalTitle');
+            const modeInput = document.getElementById('carModalMode');
+            const submitBtn = document.getElementById('carModalSubmitBtn');
+            const deleteBtn = document.getElementById('deleteCarBtn');
+
+            if (isAddMode) {
+                titleEl.textContent = '새 차량 추가 등록';
+                modeInput.value = 'add';
+                submitBtn.textContent = '차량 등록';
+                deleteBtn.classList.add('hidden');
+                document.getElementById('carNameInput').value = '';
+                document.getElementById('carPlateInput').value = '';
+                document.getElementById('carFuelTypeInput').value = '휘발유';
+            } else {
+                const currentCar = cars.find(c => c.id === activeCarId) || cars[0];
+                titleEl.textContent = '차량 정보 설정';
+                modeInput.value = 'edit';
+                submitBtn.textContent = '적용하기';
+                // 차량이 2대 이상일 때만 삭제 버튼 표시
+                if (cars.length > 1) {
+                    deleteBtn.classList.remove('hidden');
+                } else {
+                    deleteBtn.classList.add('hidden');
+                }
+                document.getElementById('carNameInput').value = currentCar.name;
+                document.getElementById('carPlateInput').value = currentCar.plate;
+                document.getElementById('carFuelTypeInput').value = currentCar.fuelType;
+            }
+
+            document.getElementById('carModal').classList.remove('hidden');
+        }
+
+        function closeCarModal() {
+            document.getElementById('carModal').classList.add('hidden');
+        }
+
+        function handleSaveCarInfo(e) {
+            e.preventDefault();
+            const mode = document.getElementById('carModalMode').value;
+            const name = document.getElementById('carNameInput').value.trim();
+            const plate = document.getElementById('carPlateInput').value.trim();
+            const fuelType = document.getElementById('carFuelTypeInput').value;
+
+            if (mode === 'add') {
+                const newCarId = 'car-' + Date.now();
+                cars.push({ id: newCarId, name, plate, fuelType });
+                activeCarId = newCarId;
+                saveCarsToStorage();
+                syncActiveCarRecords();
+                updateCarHeader();
+                renderAll();
+                closeCarModal();
+                showToast(`새 차량 '${name}'이(가) 등록되었습니다.`);
+            } else {
+                const idx = cars.findIndex(c => c.id === activeCarId);
+                if (idx !== -1) {
+                    cars[idx] = { ...cars[idx], name, plate, fuelType };
+                }
+                saveCarsToStorage();
+                updateCarHeader();
+                closeCarModal();
+                showToast('차량 정보가 수정되었습니다.');
+            }
+        }
+
+        // 현재 차량 삭제 확인
+        function confirmDeleteCurrentCar() {
+            if (cars.length <= 1) return;
+            const targetCar = cars.find(c => c.id === activeCarId);
+            closeCarModal();
+
+            const modal = document.getElementById('confirmModal');
+            document.getElementById('confirmTitle').textContent = `'${targetCar.name}' 차량을 삭제할까요?`;
+            document.getElementById('confirmDesc').textContent = '해당 차량에 등록된 모든 주유 및 정비 기록도 함께 삭제됩니다.';
+            const confirmBtn = document.getElementById('confirmActionBtn');
+            confirmBtn.textContent = '차량 삭제';
+            confirmBtn.onclick = () => {
+                cars = cars.filter(c => c.id !== activeCarId);
+                allRecords = allRecords.filter(r => r.carId !== activeCarId);
+                activeCarId = cars[0].id;
+
+                saveCarsToStorage();
+                saveRecordsToStorage();
+                syncActiveCarRecords();
+                updateCarHeader();
+                renderAll();
+                closeConfirmModal();
+                showToast('차량과 관련 기록이 삭제되었습니다.');
+            };
+            modal.classList.remove('hidden');
+        }
+
+        // 토스트 알림 표시
+        let toastTimer = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toastMessage');
+            document.getElementById('toastText').textContent = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2500);
+        }
+
+        // XSS 방지용 이스케이프 유틸리티
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // 페이지 로드 시 초기화
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
